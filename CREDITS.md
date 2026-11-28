@@ -9,3 +9,5 @@
 The original app's bundled emulator, Android image, binaries, icons and tools may have additional licensing requirements. The MIT license on the repository does not automatically grant redistribution rights to every embedded third-party component.
 
 This fork does not claim to be the official international edition and is not endorsed by the upstream author.
+
+The International fork draws its own A mark for the application, shortcuts, system tray and Windows package icons. The geometry is in `src/core/png.js`. Run `npm run icons` to render the assets. Project support is available on the [fork issue tracker](https://github.com/alexanderajohn/apkstart-international/issues).

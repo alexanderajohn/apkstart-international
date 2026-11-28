@@ -142,7 +142,7 @@ contextBridge.exposeInMainWorld('apkstart', {
   updateCheck: (opts) => invoke('app:updateCheck', opts || {}),
   updateApply: () => invoke('app:updateApply'),
   updateCancel: () => invoke('app:updateCancel'),
-  updateOpenRelease: (url) => invoke('app:updateOpen', url),
+  updateOpenRelease: () => invoke('app:updateOpen'),
   restartApp: () => invoke('app:restart'),
 
   assocStatus: () => invoke('assoc:status'),

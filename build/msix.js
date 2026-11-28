@@ -1,21 +1,6 @@
 'use strict';
-/**
- * 微软商店（MSIX）打包。
- *
- * 为什么不用 electron-builder 的 appx 目标：
- *   - 26.x 只有 appx（没有 msix），且会在构建期偷偷下载一整套 Windows SDK
- *     工具集（windows-kits-bundle-10_0_26100_0.zip）当黑盒依赖；
- *   - 我们要在清单里塞自己的一批东西（runFullTrust、文件关联、审核备注对应的
- *     身份信息），手写清单比改它的模板更可控。
- * 所以这里自己组 stage + 自己调 makeappx，只依赖 Windows SDK 里的两个 exe。
- *
- * 用法：
- *   node build/msix.js                       # 用 dist/release/win-unpacked 打不签名的包
- *   node build/msix.js --stage <dir>         # 指定已解包的目录
- *   node build/msix.js --sign                # 顺手生成自签证书并签名（本地测试用）
- *   node build/msix.js --identity Name --publisher "CN=..." --display 名称
- *
- * 环境变量也可以：APKSTART_MSIX_IDENTITY / APKSTART_MSIX_PUBLISHER / APKSTART_MSIX_DISPLAY
+/* Legacy Store packaging support. The fork has no registered MSIX identity.
+ * The direct CLI stops before staging, signing or invoking Windows SDK tools.
  */
 const fs = require('fs');
 const os = require('os');
@@ -43,18 +28,14 @@ function msixVersion(v) {
   return `${p[0]}.${p[1]}.${p[2]}.0`;
 }
 
-// Partner Center → Product management → Product identity 里确认过的两个值。
-// 直接写成默认值：以前默认是占位 `CN=RoutineMiku`，任何人随手跑一次
-// `node build/msix.js` 就会把已经正确的包覆盖成一个商店必然拒收的包。
-const PLACEHOLDER_PUBLISHER = 'CN=RoutineMiku';
-const CONFIRMED_IDENTITY = 'RoutineMiku.ApkStart';
-const CONFIRMED_PUBLISHER = 'CN=58CA1DED-8AB3-4D0D-AF50-62C9B781AA4D';
-const IDENTITY = arg('identity') || process.env.APKSTART_MSIX_IDENTITY || CONFIRMED_IDENTITY;
-const PUBLISHER = arg('publisher') || process.env.APKSTART_MSIX_PUBLISHER || CONFIRMED_PUBLISHER;
-const PUBLISHER_DISPLAY = arg('publisherDisplay') || process.env.APKSTART_MSIX_PUBLISHER_DISPLAY || 'RoutineMiku';
-const DISPLAY = arg('display') || process.env.APKSTART_MSIX_DISPLAY || 'ApkStart';
-const APP_ID = arg('appId') || 'ApkStart';
-const DO_SIGN = !!arg('sign', false);
+// A future Store package must use this fork's own Partner Center registration.
+const storeRegistration = null;
+const IDENTITY = storeRegistration?.identity;
+const PUBLISHER = storeRegistration?.publisher;
+const PUBLISHER_DISPLAY = pkg.productName;
+const DISPLAY = pkg.productName;
+const APP_ID = 'ApkStartInternational';
+const unavailable = 'MSIX packaging is disabled until ApkStart International has its own Store registration.';
 
 const STAGE = path.resolve(String(arg('stage')
   || path.join(ROOT, 'dist', 'release', 'win-unpacked')));
@@ -185,6 +166,7 @@ function writeAssets(dir) {
 // ---------------- 清单 ----------------
 
 function manifest() {
+  if (!storeRegistration) throw new Error(unavailable);
   return `<?xml version="1.0" encoding="utf-8"?>
 <!--
   ApkStart · Microsoft Store (MSIX) 清单
@@ -380,15 +362,10 @@ function stagePackage() {
 }
 
 function main() {
-  console.log(`ApkStart MSIX 打包  版本 ${VERSION} → ${msixVersion(VERSION)}`);
-  // 身份守卫：占位 Publisher 打出来的包商店一定拒收（0x800B0109 / 身份不匹配）。
-  // 光靠文档提醒没用 —— 默认值曾经就是占位值，一次随手重建就把好包覆盖掉了。
-  if (!String(PUBLISHER).toUpperCase().includes('58CA1DED') && !process.argv.includes('--allow-placeholder')) {
-    console.error(`\nPublisher 不是 Partner Center 确认过的值：${PUBLISHER}`);
-    console.error(`已确认值是 ${CONFIRMED_PUBLISHER}（Identity ${CONFIRMED_IDENTITY}）。`);
-    console.error('占位 Publisher 打出来的包上传时会被商店直接拒收。');
-    console.error('确实要打占位版（仅本地试验，不上架）就加 --allow-placeholder。\n');
-    process.exit(3);
+  if (!storeRegistration) {
+    console.error(unavailable);
+    process.exitCode = 3;
+    return;
   }
   fs.mkdirSync(OUT_DIR, { recursive: true });
   const work = stagePackage();
@@ -426,11 +403,7 @@ function main() {
     ex('powershell.exe', ps, { stdio: 'inherit', windowsHide: true });
   } catch (_) { /* 自检失败不影响产物 */ }
 
-  if (DO_SIGN) sign(out);
-  else {
-    console.log('\n未签名（Store 会用自己的证书重签，提交时不需要签名）。');
-    console.log('本地想装的话加 --sign 生成自签证书并签名。');
-  }
+  console.log('Unsigned MSIX:', out);
   // stage 是 1.3 GB 的中间产物，留着没用还会让人以为「包里有两份」，
   // 打包成功后直接清掉（要排查就加 --keep-stage）。
   if (!process.argv.includes('--keep-stage')) {
@@ -444,47 +417,6 @@ function main() {
 
 function artifactName() {
   return `ApkStart_${msixVersion(VERSION)}_x64.msix`;
-}
-
-function sign(file) {
-  const signtool = which('signtool.exe');
-  if (!signtool) {
-    console.error('\n找不到 signtool.exe，跳过签名。');
-    return;
-  }
-  const pfx = path.join(OUT_DIR, 'ApkStart-test.pfx');
-  const pwd = process.env.APKSTART_MSIX_PFX_PASSWORD || 'ApkStart!test';
-  const subject = PUBLISHER;   // 必须与清单里的 Publisher 逐字一致
-  if (!fs.existsSync(pfx)) {
-    console.log(`\n生成自签证书（Subject=${subject}）…`);
-    const ps = [
-      '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command',
-      `$c = New-SelfSignedCertificate -Type Custom -KeyUsage DigitalSignature`
-      + ` -CertStoreLocation 'Cert:\\CurrentUser\\My'`
-      + ` -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3','2.5.29.19={text}')`
-      + ` -Subject '${subject}' -FriendlyName 'ApkStart MSIX Test';`
-      + `$p = ConvertTo-SecureString -String '${pwd}' -Force -AsPlainText;`
-      + `Export-PfxCertificate -Cert ("Cert:\\CurrentUser\\My\\" + $c.Thumbprint) -FilePath '${pfx}' -Password $p | Out-Null;`
-      + `"thumbprint=" + $c.Thumbprint`,
-    ];
-    try { run('powershell.exe', ps); } catch (e) { console.error(`生成证书失败：${e.message}`); return; }
-  }
-  console.log('签名…');
-  try {
-    run(signtool, ['sign', '/a', '/v', '/fd', 'SHA256', '/f', pfx, '/p', pwd, file]);
-  } catch (e) {
-    console.error(`签名失败：${e.message}`);
-    console.error('\n注意：electron-builder 缓存里的 winCodeSign 工具集是裁剪过的，');
-    console.error('里面的 signtool.exe 签 MSIX 会报「A required function is not present」');
-    console.error('（缺少 MSIX 的 SIP 提供程序注册）。真要本地试装，请用完整 Windows SDK 里的 signtool：');
-    console.error('  "C:\\Program Files (x86)\\Windows Kits\\10\\bin\\10.0.26100.0\\x64\\signtool.exe" \\');
-    console.error(`    sign /fd SHA256 /a /f "${pfx}" /p "${pwd}" "${file}"`);
-    console.error('\n**上架不需要本地签名**：Microsoft Store 会用自己的证书重签你上传的包。');
-    return;
-  }
-  console.log('\n信任证书（管理员 PowerShell 里执行一次，之后才能 Add-AppxPackage）：');
-  console.log(`  Import-PfxCertificate -CertStoreLocation 'Cert:\\LocalMachine\\TrustedPeople' -FilePath '${pfx}' -Password (ConvertTo-SecureString '${pwd}' -Force -AsPlainText)`);
-  console.log(`  Add-AppxPackage -Path '${file}'`);
 }
 
 if (require.main === module) main();

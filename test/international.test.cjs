@@ -265,3 +265,69 @@ test('app window labels and accessible controls use the selected language and cu
     assert.equal(elements.get('appName').textContent,'Fossify Calculator');
   }
 });
+
+test('Store packaging cannot stage under the upstream publisher or sign a test certificate', t => {
+  const { spawnSync } = require('node:child_process');
+  const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'asi-store-gate-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const store = path.join(root, 'build/msix.js');
+  assert.throws(() => require(store).manifest(), /own Store registration/);
+  const result = spawnSync(process.execPath, [store, '--sign', '--allow-placeholder', '--out', dir], { encoding: 'utf8' });
+  assert.equal(result.status, 3);
+  assert.match(result.stderr, /own Store registration/);
+  assert.deepEqual(fs.readdirSync(dir), []);
+});
+
+test('the preview opens the project releases page when a release advertises an executable', async () => {
+  const vm = require('node:vm');
+  const renderer = fs.readFileSync(path.join(root, 'src/ui/app.js'), 'utf8');
+  const panel = renderer.slice(renderer.indexOf('function renderUpdate('), renderer.indexOf('function bindSettings('));
+  const nodes = new Map();
+  const events = new Map();
+  const get = id => {
+    if (!nodes.has(id)) nodes.set(id, {
+      style: {}, dataset: {}, addEventListener(event, fn) { events.set(id + ':' + event, fn); }
+    });
+    return nodes.get(id);
+  };
+  const opened = [];
+  const info = { ok: true, hasUpdate: true, tag: 'example', asset: { name: 'setup.exe' }, htmlUrl: 'https://example.org/' };
+  const api = { updateOpenRelease: (...args) => opened.push(args), updateCheck: async () => info };
+  vm.runInNewContext('let lastUpdate;\n' + panel + '\nbindUpdate();', { $: get, api });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(get('btnDoUpdate').hidden, false);
+  assert.equal(get('btnDoUpdate').textContent, '打开发行页');
+  await events.get('btnDoUpdate:click')();
+  assert.deepEqual(opened, [[]]);
+  const { Updater } = require('../src/core/updater');
+  assert.equal(Updater.repoUrl(), 'https://github.com/alexanderajohn/apkstart-international/releases');
+});
+
+test('the checked-in Windows icon sizes contain the current fork artwork', () => {
+  const { drawAppIcon } = require('../src/core/png');
+  const { inflateSync } = require('node:zlib');
+  function pixels(png) {
+    const chunks = [];
+    for (let offset = 8; offset < png.length;) {
+      const length = png.readUInt32BE(offset);
+      if (png.toString('ascii', offset + 4, offset + 8) === 'IDAT') {
+        chunks.push(png.subarray(offset + 8, offset + 8 + length));
+      }
+      offset += 12 + length;
+    }
+    return inflateSync(Buffer.concat(chunks));
+  }
+  const dir = path.join(root, 'src/ui/assets');
+  const ico = fs.readFileSync(path.join(dir, 'appicon.ico'));
+  const sizes = [16, 20, 24, 32, 40, 48, 64, 128, 256];
+  assert.equal(ico.readUInt16LE(4), sizes.length);
+  sizes.forEach((size, i) => {
+    const entry = 6 + 16 * i;
+    const length = ico.readUInt32LE(entry + 8);
+    const offset = ico.readUInt32LE(entry + 12);
+    assert.equal(ico[entry] || 256, size);
+    const expected = pixels(drawAppIcon(size));
+    assert.deepEqual(pixels(ico.subarray(offset, offset + length)), expected);
+    if (size <= 32) assert.deepEqual(pixels(fs.readFileSync(path.join(dir, 'tray-' + size + '.png'))), expected);
+  });
+});

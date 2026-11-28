@@ -15,7 +15,8 @@ Entries below record the requirements of earlier passes. Use the candidate gate 
 - [x] Make Android permission grants opt-in; remove blanket special-permission appops and automatic dialog dismissal.
 - [ ] Verify permission prompts work properly in the bundled emulator on Windows.
 - [ ] Review third-party Android/Google component redistribution rights.
-- [ ] Replace upstream logos and installer assets; verify legal notices.
+- [x] Replace upstream application, shortcut, tray and Windows package artwork with the International fork’s own mark.
+- [ ] Complete third-party legal notice review before public Windows binary distribution.
 - [ ] Add Windows CI and signed builds with artifact integrity checks.
 
 **No public Windows installer is validated by this commit.**

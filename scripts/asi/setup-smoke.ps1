@@ -34,6 +34,7 @@ function Install-Candidate([string]$File) {
 if ($PreviousSetup) {
     $before = Install-Candidate $PreviousSetup
 }
+& (Join-Path $PSScriptRoot 'check-windows-icon.ps1') -Executable $Setup
 $current = Install-Candidate $Setup
 if ($current -ne (Get-FileHash 'src/main.js' -Algorithm SHA256).Hash) {throw 'Installed source differs from this checkout'}
 if ($PreviousSetup) {
@@ -41,14 +42,15 @@ if ($PreviousSetup) {
     if ((Install-Candidate $PreviousSetup) -ne $before) {throw 'Rollback did not restore the previous program'}
     if ((Install-Candidate $Setup) -ne $current) {throw 'Re-upgrade changed the program'}
 } elseif ((Install-Candidate $Setup) -ne $current) {throw 'Reinstallation changed the program'}
-foreach ($file in @('LICENSE', 'CREDITS.md', 'engine/README.md')) {
+foreach ($file in @('LICENSE', 'CREDITS.md', 'engine/README.md', 'src/ui/assets/appicon.ico')) {
     $installed = Join-Path $target "resources/app/$file"
     if ((Get-FileHash -LiteralPath $installed).Hash -ne (Get-FileHash -LiteralPath $file).Hash) {
-        throw "Installed attribution or engine documentation differs from the checkout: $file"
+        throw "Installed package file differs from the checkout: $file"
     }
 }
 $uninstaller = @(Get-ChildItem -LiteralPath $target -Filter 'Uninstall*.exe')
 if ($uninstaller.Count -ne 1) {throw 'Expected one uninstaller'}
+& (Join-Path $PSScriptRoot 'check-windows-icon.ps1') -Executable $uninstaller[0].FullName
 $exit = Start-Process -FilePath $uninstaller[0].FullName -ArgumentList @('/S',"_?=$target") -Wait -PassThru
 if ($exit.ExitCode -ne 0 -or (Test-Path (Join-Path $target 'resources/app/src/main.js'))) {throw 'Uninstall failed'}
 Test-Data

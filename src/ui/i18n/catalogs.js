@@ -258,7 +258,14 @@ window.ASI_CATALOGS = {
     "横屏 / 竖屏（Ctrl+R）": "Rotate screen (Ctrl+R)",
     "最小化": "Minimize",
     "最大化": "Maximize",
-    "还原窗口": "Restore window"
+    "还原窗口": "Restore window",
+    "在 Windows 上安装和打开安卓应用。": "Install and open Android apps on Windows.",
+    "项目主页": "Project home",
+    "反馈问题": "Report an issue",
+    "原项目 · RoutineMiku/apkstart": "Original project · RoutineMiku/apkstart",
+    "打开发行页": "Open releases",
+    "请在项目发布页查看版本说明。": "Read the release notes on the project’s releases page.",
+    "请在 ApkStart International 的发布页手动下载更新。": "Download updates manually from the ApkStart International releases page."
   },
   "vi": {
     "设置": "Cài đặt",
@@ -519,7 +526,14 @@ window.ASI_CATALOGS = {
     "横屏 / 竖屏（Ctrl+R）": "Xoay màn hình (Ctrl+R)",
     "最小化": "Thu nhỏ",
     "最大化": "Phóng to",
-    "还原窗口": "Khôi phục cửa sổ"
+    "还原窗口": "Khôi phục cửa sổ",
+    "在 Windows 上安装和打开安卓应用。": "Cài và mở ứng dụng Android trên Windows.",
+    "项目主页": "Trang dự án",
+    "反馈问题": "Báo lỗi",
+    "原项目 · RoutineMiku/apkstart": "Dự án gốc · RoutineMiku/apkstart",
+    "打开发行页": "Mở trang phát hành",
+    "请在项目发布页查看版本说明。": "Xem ghi chú phiên bản trên trang phát hành của dự án.",
+    "请在 ApkStart International 的发布页手动下载更新。": "Tải bản cập nhật thủ công từ trang phát hành của ApkStart International."
   },
   "zh-CN": {
     "设置": "设置",
@@ -780,6 +794,13 @@ window.ASI_CATALOGS = {
     "横屏 / 竖屏（Ctrl+R）": "横屏 / 竖屏（Ctrl+R）",
     "最小化": "最小化",
     "最大化": "最大化",
-    "还原窗口": "还原窗口"
+    "还原窗口": "还原窗口",
+    "在 Windows 上安装和打开安卓应用。": "在 Windows 上安装和打开安卓应用。",
+    "项目主页": "项目主页",
+    "反馈问题": "反馈问题",
+    "原项目 · RoutineMiku/apkstart": "原项目 · RoutineMiku/apkstart",
+    "打开发行页": "打开发行页",
+    "请在项目发布页查看版本说明。": "请在项目发布页查看版本说明。",
+    "请在 ApkStart International 的发布页手动下载更新。": "请在 ApkStart International 的发布页手动下载更新。"
   }
 };

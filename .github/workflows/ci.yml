@@ -119,6 +119,7 @@ jobs:
               throw "Bundled file differs from the source: $file"
             }
           }
+          ./scripts/asi/check-windows-icon.ps1 -Executable $exe
           Write-Host "Preview built at $exe"
       - name: Smoke-run SmartCheck with synthetic APK (no Android provisioning)
         continue-on-error: false

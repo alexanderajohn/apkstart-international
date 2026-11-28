@@ -986,7 +986,7 @@ async function runUpdate() {
     updateInfo = info;
     if (!info.hasUpdate) return { ok: false, error: '已经是最新版本' };
     if (!info.asset) {
-      shell.openExternal(info.htmlUrl || Updater.repoUrl()).catch(() => {});
+      shell.openExternal(Updater.repoUrl()).catch(() => {});
       return { ok: false, error: '该版本没有可直接安装的包，已打开 GitHub 发布页', manual: true };
     }
     sendProgress({ stage: 'download', percent: 0, message: '准备下载…' });
@@ -3107,12 +3107,8 @@ function registerIpc() {
     }
   });
 
-  ipcMain.handle('app:updateOpen', (_e, url) => {
-    // GitHub 和 Gitee 的发布页都允许直接打开：检查更新失败时界面就是靠这个
-    // 让用户手动去下载，只放行 github.com 会把国内用户挡在门外。
-    const raw = String(url || '');
-    const ok = /^https:\/\/(github\.com|gitee\.com)\//i.test(raw);
-    const target = ok ? raw : Updater.repoUrl();
+  ipcMain.handle('app:updateOpen', () => {
+    const target = Updater.repoUrl();
     shell.openExternal(target).catch(() => {});
     return { ok: true, target };
   });
