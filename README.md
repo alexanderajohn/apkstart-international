@@ -5,6 +5,8 @@
 
 **Stable 1.0 status — Release Blocked.** Version `1.0.0-rc.1` is an unsigned Windows evaluation build. Physical Android 14 results, the full international UX review and production signing are outstanding.
 
+[Giới thiệu dự án bằng tiếng Việt — ảnh giao diện, đóng góp của fork và kiểm thử Android 14](docs/PROJECT.vi.md)
+
 ## Try the Windows candidate
 
 **[Get the verified Windows x64 Developer Preview](https://github.com/alexanderajohn/apkstart-international/actions/workflows/tester-preview.yml)**. Sign in to GitHub, open the latest successful run on `feature/international-foundation` and download **ApkStart-International-Windows-Tester-Preview** under **Artifacts**. Each kit is available for 14 days. It includes Portable, Setup, their SHA-256 checksums and the [English](docs/preview/TESTING.en.md) and [Vietnamese](docs/preview/TESTING.vi.md) instructions.
