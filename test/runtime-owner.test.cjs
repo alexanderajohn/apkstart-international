@@ -132,3 +132,33 @@ test('snapshot save requires a responsive package manager and the recorded boot 
   assert.equal(writes, 2);
   assert.equal(fs.existsSync(marker), false);
 });
+
+test('shutdown keeps prior snapshot bytes and marks them stale before stopping on a refused checkpoint', async t => {
+  const { EmulatorEngine } = require('../src/core/emulator');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'asi-stop-checkpoint-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const marker = path.join(root, 'quickboot.stale');
+  const image = path.join(root, 'ram.img');
+  fs.writeFileSync(image, 'existing snapshot');
+  let saves = 0, stops = 0, enabled = true, accepted = false;
+  const engine = Object.assign(Object.create(EmulatorEngine.prototype), {
+    port: 5554, proc: {}, snapshotMarker: () => marker, hasSnapshot: () => true,
+    _saveViaAdb: async () => { saves++; return accepted; },
+    _consoleAlive: async () => false,
+    killAttempt: async () => {
+      assert.equal(fs.existsSync(marker), !accepted || !enabled);
+      stops++;
+    }
+  });
+  Object.defineProperty(engine, 'settings', { get: () => ({ engine: { keepSnapshot: enabled } }) });
+  // No external emulator or ADB is started in this lifecycle test.
+  const adbPath = path.join(root, 'unavailable-adb');
+  for (const [allow, ready] of [[true, false], [true, true], [false, true]]) {
+    enabled = allow; accepted = ready; engine.proc = {};
+    assert.equal(await engine.stop({ adbPath }), true);
+    assert.equal(fs.readFileSync(image, 'utf8'), 'existing snapshot');
+  }
+  assert.equal(await engine.saveSnapshotNow(adbPath), false);
+  assert.equal(saves, 2);
+  assert.equal(stops, 3);
+});

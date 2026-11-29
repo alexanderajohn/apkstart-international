@@ -239,6 +239,7 @@ jobs:
           if ($setup.Count -ne 1) { throw 'Expected one tested Setup executable' }
           $hash = (Get-FileHash $setup[0].FullName -Algorithm SHA256).Hash.ToLowerInvariant()
           $expected = "$hash  $($setup[0].Name)"
+          Write-Host "Setup SHA-256: $expected"
           $expected | Set-Content -Encoding ascii dist/release/SHA256SUMS
           if ((Get-Content -Raw dist/release/SHA256SUMS).Trim() -cne $expected) { throw 'Setup checksum missing or mismatched' }
           foreach ($manifest in @('sbom.cdx.json','candidate-files.json')) {

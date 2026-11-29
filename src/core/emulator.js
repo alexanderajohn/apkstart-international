@@ -597,28 +597,11 @@ class EmulatorEngine {
       // 用了它之后 probe 永远找不到窗口，用户看到的是一个全黑的应用窗口。
       // 窗口的隐藏改由窗口代理常驻压制完成（见 win/agent.ps1 的 QuietSweep）。
     }
-    // 只有快照真的存在才传 -snapshot：全新 AVD（或快照刚被作废）时传了它，
-    // qemu 会一直等一份不存在的内存状态，进程活着但永远不开机——
-    // 上层只看到「开机超时」，接着换参数重试，反而被 AVD 锁挡成
-    // "Running multiple emulators with the same AVD"。
-    // 快照参数决定「下次开机是 8 秒还是 90 秒」，这里是第二个致命点：
-    // 老实现「没有快照就传 -no-snapshot」，而 -no-snapshot 同时禁掉了**退出时保存**，
-    // 于是第一次冷启动结束后永远产生不了快照，用户每次点开都是全量引导。
-    // 正确做法是 -no-snapshot-load：这次不加载（避免等一个不存在的快照），
-    // 但退出时照常把内存状态写成 apkstart，下次就直接恢复。
-    // 快照要占一份约 2~3GB 的 ram.bin（磁盘紧张的用户可以关掉，只影响启动速度）
-    const wantSnapshot = this.settings?.engine?.keepSnapshot !== false;
-    if (wipe) {
-      // 重置数据时不能加载旧快照（数据都对不上了），但**必须允许保存新快照**：
-      // 修复网络就是靠「重置后第一次开机有网 → 立刻存快照 → 下次恢复」这条链路，
-      // 老写法这里推的是 -no-snapshot，会把保存一起关掉，快照永远存不下来。
-      args.push('-no-snapshot-load');
-    } else if (!wantSnapshot) {
-      args.push('-no-snapshot');
-    } else if (snapshot !== false) {
-      args.push('-snapshot', SNAPSHOT_NAME);
-      // 网络自愈要求这次冷启动：快照可能是在「没网」时存的，恢复出来依旧没网。
-      if (!this.hasSnapshot() || this._coldBoot) args.push('-no-snapshot-load');
+    // The emulator may restore our checkpoint, but only the guarded ADB command
+    // may save it. An automatic exit save would bypass the Profile and guest checks.
+    if (snapshot !== false && this.settings?.engine?.keepSnapshot !== false) {
+      args.push('-snapshot', SNAPSHOT_NAME, '-no-snapshot-save');
+      if (wipe || this._coldBoot || !this.hasSnapshot()) args.push('-no-snapshot-load');
     } else {
       args.push('-no-snapshot');
     }
@@ -1393,7 +1376,7 @@ class EmulatorEngine {
    * 最后一个应用窗口关闭时触发；关机前若还没来得及存，也会补一次。
    */
   async saveSnapshotNow(adbPath, { timeout = 45000 } = {}) {
-    if (!adbPath) return false;
+    if (!adbPath || this.settings?.engine?.keepSnapshot === false) return false;
     if (this._snapshotWrite) return this._snapshotWrite;
     const marker = this.snapshotMarker();
     const generation = this._snapshotGeneration;
@@ -1449,18 +1432,14 @@ class EmulatorEngine {
     }
     this.cancelSnapshotSave();
     const serial = this.serial;
-    // 关机前先判断 guest 是否健康，只在这一次判断里问一遍 adb：
-    //  - 健康 → 补存一次快照（空闲路径没来得及存时，下次仍能秒进）；
-    //  - 不健康（adb 卡在 unauthorized / 没开机完成）→ 不存，并且**在退出后作废快照**：
-    //    `adb emu kill` 会让 emulator 自己按 quickboot 存一份内存状态，那份同样会
-    //    冻结未授权状态。不在这里清掉，下次恢复又是一份「开机必超时」的毒快照。
-    const healthy = adbPath ? await this._adbGuestHealthy(new AdbClient({ adbPath, serial })) : false;
-    if (adbPath && this.snapshotWorthSaving !== false && healthy) {
-      // 3GB 内存写盘要几秒到二十几秒，超时给足，别让快照写一半就被 kill 掉。
-      await this.saveSnapshotNow(adbPath, { timeout: 60000 });
-    }
-    if (!healthy && this.snapshotWorthSaving !== false) {
-      this.log('关机时 guest 未授权/未就绪：将作废快照，下次冷启动重新注入调试授权');
+    const marker = this.snapshotMarker();
+    const wantsCheckpoint = this.snapshotWorthSaving !== false && this.settings?.engine?.keepSnapshot !== false;
+    const saved = wantsCheckpoint && adbPath && await this.saveSnapshotNow(adbPath, { timeout: 60000 }).catch(() => false);
+    if (marker !== this.snapshotMarker() || serial !== this.serial) throw Error('Android Profile changed during shutdown');
+    if (!saved) {
+      // Cold boot from current userdata if no verified checkpoint is available.
+      // Keep the existing snapshot files, including when the user disables Quick Boot.
+      this.invalidateSnapshot();
     }
     if (adbPath) {
       await new Promise((resolve) => {
@@ -1481,11 +1460,6 @@ class EmulatorEngine {
     // 关干净了就把启动器句柄丢掉。留着它会让 running() 永远返回 true、
     // start() 以为还能复用（见 start() 里的注释）。
     this.proc = null;
-    // 进程已退出，这时再作废它可能在退出时自动存的毒快照。顺序很重要：必须放在
-    // emu kill + 端口关闭之后，否则它会把刚删的快照又写回来。
-    if (!healthy && this.snapshotWorthSaving !== false) {
-      try { this.invalidateSnapshot(); } catch (_) { /* ignore */ }
-    }
     return true;
   }
 

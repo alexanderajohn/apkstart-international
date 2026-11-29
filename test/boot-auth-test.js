@@ -110,9 +110,6 @@ const adbDevices = (line) => `List of devices attached\n${line}\n`;
     const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'core', 'emulator.js'), 'utf8');
     const fn = src.slice(src.indexOf('async _saveViaAdb('), src.indexOf('async _saveViaAdb(') + 700);
     assert.ok(/_adbGuestHealthy/.test(fn), '_saveViaAdb 必须先判 guest 健康');
-    const stopFn = src.slice(src.indexOf('async stop('), src.indexOf('async stop(') + 2400);
-    assert.ok(/_adbGuestHealthy/.test(stopFn), 'stop() 关机前也要判断健康');
-    assert.ok(/invalidateSnapshot\(\)/.test(stopFn), '不健康关机要作废快照');
   });
   await atest('ADB consent can be granted during the same boot without changing snapshots or host keys', async () => {
     const {Runtime}=require('../src/core/engine');

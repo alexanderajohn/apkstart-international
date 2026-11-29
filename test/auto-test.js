@@ -434,17 +434,14 @@ const { AdbClient, friendlyInstallError, friendlyLaunchError } = require('../src
   await test('启动参数带自动内存/核心/快照，且不再用弃用的 GPU 模式', () => {
     const { EmulatorEngine } = require('../src/core/emulator');
     const emu = new EmulatorEngine(path.join(__dirname, '..'));
-    // 快照不存在时（全新 AVD / 刚被作废）绝不能传 -snapshot：
-    // qemu 会一直等一份不存在的内存状态，进程活着但永不开机。
     const fresh = emu.buildArgs({ gpu: 'software', memoryMB: 2048, cores: 2, snapshot: true }).join(' ');
     assert(/-gpu software/.test(fresh));
     assert(!/swiftshader_indirect/.test(fresh));
     assert(/-memory 2048/.test(fresh) && /-cores 2/.test(fresh));
     if (!emu.hasSnapshot()) {
-      // 没有快照时必须「只禁加载、不禁保存」：-no-snapshot 会连退出自动保存一起关掉，
-      // 那样第一次冷启动结束后永远产生不了快照，用户每次点开都是全量引导。
+      assert(fresh.split(' ').includes('-no-snapshot-save'), 'a cold start must disable implicit exit saves');
       assert(/-no-snapshot-load/.test(fresh), '没有快照时应用 -no-snapshot-load（只跳过加载）');
-      assert(!/ -no-snapshot( |$)/.test(fresh), '没有快照时不能用 -no-snapshot（会禁掉退出保存）');
+      assert(!/ -no-snapshot( |$)/.test(fresh), '没有快照时不能用 -no-snapshot（需要显式保存）');
     }
     // 快照确实存在时才走 quickboot。注意要真的「像一个完整快照」：
     // 保存中断会留下只有几十字节 snapshot.pb 的空壳，那种必须判定为没有快照，
@@ -466,10 +463,14 @@ const { AdbClient, friendlyInstallError, friendlyLaunchError } = require('../src
     fs.writeFileSync(path.join(snapDir, 'apkstart', 'ram.img'), Buffer.alloc(2 * 1024 * 1024));
     const withSnap = emu.buildArgs({ gpu: 'software', memoryMB: 2048, cores: 2, snapshot: true }).join(' ');
     assert(/-snapshot apkstart/.test(withSnap), '有快照时应使用 quickboot 快照');
+    assert(withSnap.split(' ').includes('-no-snapshot-save'), 'a restored guest must disable implicit exit saves');
     assert(!/-no-snapshot-load/.test(withSnap), '有完整快照时不该跳过加载');
     if (created) fs.rmSync(snapDir, { recursive: true, force: true });
 
     const cold = emu.buildArgs({ wipe: true }).join(' ');
+    assert(cold.split(' ').includes('-no-snapshot-save'), 'a reset guest must disable implicit exit saves');
+    const disabled = emu.buildArgs({ snapshot: false });
+    assert(disabled.includes('-no-snapshot') && !disabled.includes('-snapshot'), 'the recovery plan can disable snapshots');
     assert(/-wipe-data/.test(cold), 'wipe 时必须带 -wipe-data');
     // 重置数据时：不加载旧快照（数据对不上），但**允许保存**新快照。
     // 「修复网络」依赖这条链路：重置后第一次开机有网 → 立刻存快照 → 下次恢复。
