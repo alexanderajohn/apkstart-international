@@ -150,3 +150,20 @@ test('only a confirmed abandoned, pre-commit transfer on the same guest can be r
     assert.equal(waits,mode==='commit-lost'?0:1);
   }
 });
+
+test('loss of the install-commit reply preserves the submitted session and identifies the affected package', async () => {
+  for (const reply of ['', 'unrecognized response', 'unconfirmed INSTALL_FAILED_ALREADY_EXISTS', 'offline']) {
+    const commands = [];
+    const client = { exec: async args => {
+      commands.push(args.slice(2));
+      if (args[2] === 'install-create') return { stdout: 'Success: created install session [81]' };
+      if (reply === 'offline') throw Object.assign(Error('ADB disconnected'), { code: 'EPIPE' });
+      return { stdout: reply };
+    }};
+    await assert.rejects(installSession(client, [{ bytes: 1, sha256: '4'.repeat(64) }], {
+      pkg: 'com.example.pending', replace: false, checkGuest: async () => {},
+      write: async () => {}, recoverWrite: async () => assert.fail('Submitted session was retried')
+    }), /Check the package in this Profile.*com\.example\.pending \(session 81\)/);
+    assert.deepEqual(commands.map(args => args[0]), ['install-create', 'install-commit']);
+  }
+});

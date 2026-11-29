@@ -81,6 +81,15 @@ async function installSession(client, parts, { pkg, replace, grant, checkGuest, 
     const result = await command(['install-commit', id], 1200000);
     if (result !== 'Success') throw Error(result.slice(0, 400));
   } catch (error) {
+    const detail = String(error.raw || error.message);
+    const tag = /INSTALL_(?:FAILED|PARSE_FAILED)_[A-Z_]+/.exec(detail)?.[0];
+    const rejected = /^Failure\s*\[\s*INSTALL_(?:FAILED|PARSE_FAILED)_[A-Z_]+\b/m.test(detail);
+    if (commitSent && !rejected) {
+      // Android may still complete the submitted session after adb disconnects.
+      // An unanswered commit is never safe to abandon or replay.
+      throw Error('Check the package in this Profile before retrying. Android commit result: ' +
+        pkg + ' (session ' + id + '): ' + detail.slice(0, 400), { cause: error });
+    }
     const interrupted = ['ADB_WRITE_INTERRUPTED','EPIPE','ECONNRESET','EOF'].includes(error.code);
     const reconnected = !commitSent && interrupted && recoverWrite && await recoverWrite();
     let abandoned = false;
@@ -93,8 +102,6 @@ async function installSession(client, parts, { pkg, replace, grant, checkGuest, 
       // session once. Omitting recoverWrite prevents a second automatic recovery.
       return installSession(client, parts, {pkg, replace, grant, checkGuest, write});
     }
-    const detail = String(error.raw || error.message);
-    const tag = /INSTALL_(?:FAILED|PARSE_FAILED)_[A-Z_]+/.exec(detail)?.[0];
     const reason = {
       INSTALL_FAILED_VERIFICATION_FAILURE: /integrity verification timed out/i.test(detail)
         ? 'Android stopped the installation because its integrity check timed out. Check the emulator network and the package status in this Profile before retrying.'
