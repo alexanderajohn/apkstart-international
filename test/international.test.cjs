@@ -331,3 +331,39 @@ test('the checked-in Windows icon sizes contain the current fork artwork', () =>
     if (size <= 32) assert.deepEqual(pixels(fs.readFileSync(path.join(dir, 'tray-' + size + '.png'))), expected);
   });
 });
+
+test('empty release list, pre-release and service outage produce distinct update results', async t => {
+  const http = require('node:http');
+  const { SOURCES } = require('../src/core/sources');
+  const { Updater } = require('../src/core/updater');
+  const release = { tag_name: 'v2.0.0-rc.1', prerelease: true, draft: false, assets: [] };
+  let releases = [];
+  let down = false;
+  const server = http.createServer((req, res) => {
+    if (down) { res.writeHead(503).end(); return; }
+    if (req.url === '/releases?per_page=10') {
+      res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(releases));
+    } else { res.writeHead(404).end(); }
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const github = SOURCES.github;
+  const original = { api: github.api, web: github.web };
+  t.after(async () => {
+    Object.assign(github, original);
+    await new Promise(resolve => server.close(resolve));
+  });
+  github.api = github.web = 'http://127.0.0.1:' + server.address().port;
+  const updater = new Updater({ currentVersion: '1.0.0-rc.1', exePath: path.join(root, 'preview.exe') });
+  const check = () => updater.check({ force: true });
+  assert.equal((await check()).noPublishedRelease, true);
+  releases = [release];
+  const found = await check();
+  assert.equal(found.tag, release.tag_name);
+  assert.equal(found.hasUpdate, true);
+  releases = [];
+  const empty = await check();
+  assert.equal(empty.noPublishedRelease, true);
+  assert.equal(empty.hasUpdate, false);
+  down = true;
+  await assert.rejects(check, /503/);
+});

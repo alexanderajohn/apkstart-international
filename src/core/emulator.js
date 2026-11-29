@@ -15,6 +15,8 @@ const fs = require('fs');
 const path = require('path');
 const store = require('./store');
 const { Provisioner } = require('./provision');
+const { AdbClient } = require('./adb');
+const { readOwner, verifyOwner } = require('./runtime-owner');
 const doctor = require('./doctor');
 const drivers = require('./drivers');
 const userdata = require('./userdata');
@@ -1452,7 +1454,7 @@ class EmulatorEngine {
     //  - 不健康（adb 卡在 unauthorized / 没开机完成）→ 不存，并且**在退出后作废快照**：
     //    `adb emu kill` 会让 emulator 自己按 quickboot 存一份内存状态，那份同样会
     //    冻结未授权状态。不在这里清掉，下次恢复又是一份「开机必超时」的毒快照。
-    const healthy = adbPath ? await this._adbGuestHealthy(adbPath) : false;
+    const healthy = adbPath ? await this._adbGuestHealthy(new AdbClient({ adbPath, serial })) : false;
     if (adbPath && this.snapshotWorthSaving !== false && healthy) {
       // 3GB 内存写盘要几秒到二十几秒，超时给足，别让快照写一半就被 kill 掉。
       await this.saveSnapshotNow(adbPath, { timeout: 60000 });
@@ -1516,39 +1518,37 @@ class EmulatorEngine {
     });
   }
 
-  /**
-   * guest 是否处于「可以安全存快照」的健康状态：adb authorized + boot 完成。
-   * 冷启动时若「允许 USB 调试吗？」对话框还挂着，state 是 unauthorized —— 这时存下
-   * 内存 + 磁盘，guest 里就没有 host 的 adbkey.pub，下次恢复还是 unauthorized，
-   * 每轮探测的 shell 都抛异常，干等 240s 还被误诊成显卡/虚拟化问题。
-   */
-  async _adbGuestHealthy(adbPath) {
-    if (!adbPath) return false;
+  // A restored kernel can report boot completion while Package Manager is hung.
+  async _adbGuestHealthy(client) {
     try {
-      const { AdbClient } = require('./adb');
-      const probe = new AdbClient({ adbPath, serial: this.serial });
-      const state = await probe.deviceState();
-      const out = await probe.shell('getprop sys.boot_completed', { timeout: 6000 }).catch(() => '');
-      return state === 'device' && String(out).trim() === '1';
+      if (await client.deviceState() !== 'device') return false;
+      const output = await client.shell('getprop sys.boot_completed; pm path android', { timeout: 10000 });
+      const [boot, ...paths] = output.trim().split(/\r?\n/);
+      return boot === '1' && paths.some(line => /^package:\/\S+$/.test(line));
     } catch (_) {
-      return false; // 读不到就按不健康处理
+      return false;
     }
   }
 
-  /**
-   * 用 adb 触发一次快照保存（失败返回 false，调用方决定要不要再试）。
-   * 只有 guest 健康时才存，宁可下次冷启动 20 多秒，也不能存一份「开机必失败」的毒快照。
-   */
   async _saveViaAdb(adbPath, { timeout = 45000 } = {}) {
     if (!adbPath) return false;
-    if (!(await this._adbGuestHealthy(adbPath))) {
-      this.log('跳过快照保存：guest 未授权或未开机完成（避免存入未授权的毒快照）');
+    const client = new AdbClient({ adbPath, serial: this.serial });
+    const profiles = store.profiles;
+    const id = profiles.currentId();
+    try {
+      const owner = readOwner(profiles, id);
+      if (!(await this._adbGuestHealthy(client))) {
+        this.log('Skipping snapshot: Android debugging, boot or Package Manager is not ready.');
+        return false;
+      }
+      await verifyOwner(client, profiles, id, owner);
+      if (profiles.currentId() !== id || this.serial !== client.serial) return false;
+      const result = await client.exec(['emu', 'avd', 'snapshot', 'save', SNAPSHOT_NAME], { timeout });
+      return !/^\s*KO(?:\s|:|$)/im.test(result.stdout + '\n' + result.stderr);
+    } catch (error) {
+      this.log('Snapshot save did not complete: ' + error.message);
       return false;
     }
-    return new Promise((resolve) => {
-      execFile(adbPath, ['-s', this.serial, 'emu', 'avd', 'snapshot', 'save', SNAPSHOT_NAME],
-        { timeout, windowsHide: true }, (err) => resolve(!err));
-    });
   }
 
   recentLog(n = 40) { return this._log.slice(-n).map((x) => x.line); }

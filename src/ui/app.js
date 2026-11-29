@@ -1034,6 +1034,13 @@ function renderUpdate(info) {
   if (!info) return;
   if (info.current) cur.textContent = `v${info.current}`;
 
+  if (info.noPublishedRelease) {
+    st.textContent = '项目尚未发布公开版本。';
+    showUpdateBtn(true);
+    btn.textContent = '打开发行页';
+    if (bar) bar.hidden = true;
+    return;
+  }
   if (info.ok === false) {
     st.textContent = `检查失败：${info.error || '网络不可用'}`;
     // 检查失败也要给一条出路：直接把发布页打开，用户至少能手动下载。
@@ -1108,6 +1115,7 @@ function bindUpdate() {
         const info = await api.updateCheck();
         renderUpdate(info);
         if (info && info.hasUpdate) toast({ title: `发现新版本 ${info.tag}`, body: '请在项目发布页查看版本说明。', type: 'info' });
+        else if (info && info.noPublishedRelease) toast({ title: '项目尚未发布公开版本。', type: 'info' });
         else if (info && info.ok !== false) toast({ title: '已是最新版本', body: `v${info.current}`, type: 'ok' });
       } catch (e) {
         $('updateState').textContent = `检查失败：${e.message}`;

@@ -164,7 +164,9 @@ async function run() {
       await delay(2000);
     }
     console.error(last,fs.readFileSync(log,'utf8').split('\n').slice(-35).join('\n'));
-    throw Error('Could not verify a fully booted controlled Android 14 guest');
+    const failedChecks = (last?.checks || []).filter(check => check.status !== 'pass').map(check => check.id);
+    throw Error('Could not verify a fully booted controlled Android 14 guest' +
+      (failedChecks.length ? ' (' + failedChecks.join(', ') + ')' : ''));
   }
   async function stop() {
     assert(active(),'Expected the owned emulator to be running');
@@ -217,7 +219,8 @@ async function run() {
             const events=await client.shell('logcat -d -b events -s am_anr:I').catch(()=> '');
             const last=events.split('\n').filter(l=>l.includes('am_anr')).at(-1);
             const title=xml.match(/text="([^"]*)" resource-id="android:id\/alertTitle"/)?.[1];
-            throw Error('Android displayed an application-not-responding dialog. '+(title||'')+' '+(last||'').slice(0,400));
+            throw Error('Android displayed an application-not-responding dialog: '+(title||'unknown title')+
+              '. Last recorded am_anr event: '+(last||'none').slice(0,400));
           }
           const button=appManagerDenyControl(xml,grant.split('/')[0]);
           const decisionKey=button && JSON.stringify([button.prompt,button.control]);

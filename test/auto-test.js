@@ -1610,7 +1610,7 @@ const { AdbClient, friendlyInstallError, friendlyLaunchError } = require('../src
     });
     const info = await u.check({ force: true });
     assert(info.asset && info.asset.parts && info.asset.parts.length === 2, 'parts 必须保留到 asset 上');
-    assert(info.canAutoApply === true, '有分片就应判定为可自动更新');
+    assert(info.canAutoApply === false, '预览版保留分片信息，但禁止自动安装更新');
   });
 
   await test('双源：合并版本时只认同版本的资产，不拿旧包冒充新包', async () => {

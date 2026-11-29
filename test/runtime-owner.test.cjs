@@ -83,3 +83,52 @@ test('first ownership after offline startup requires the observed kernel, exact 
   avd='foreign';
   await assert.rejects(identifyStartedGuest(client,profiles,id,boot), /exact Android AVD/);
 });
+
+test('snapshot save requires a responsive package manager and the recorded boot on the same ADB client', async t => {
+  const { AdbClient } = require('../src/core/adb');
+  const { EmulatorEngine } = require('../src/core/emulator');
+  const profiles = require('../src/core/store').profiles;
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'asi-snapshot-guard-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  t.mock.method(profiles, 'currentId', () => 'default');
+  t.mock.method(profiles, 'profileRoot', () => root);
+  const serial = 'emulator-5554', boot = randomUUID();
+  recordOwner(profiles, { profileId: 'default', serial, boot });
+  const marker = path.join(root, 'stale');
+  fs.writeFileSync(marker, 'keep');
+  const engine = Object.assign(Object.create(EmulatorEngine.prototype), {
+    port: 5554, log() {}, snapshotMarker: () => marker, hasSnapshot: () => true
+  });
+  let state = 'device', pm = '1', currentBoot = boot, reply = 'OK';
+  let checkedClient, writes = 0;
+  t.mock.method(AdbClient.prototype, 'deviceState', async () => state);
+  t.mock.method(AdbClient.prototype, 'exec', async function(args, opts) {
+    assert.equal(this.serial, serial);
+    const cmd = args.join(' ');
+    if (cmd === 'shell getprop sys.boot_completed; pm path android') {
+      assert.equal(opts.timeout, 10000);
+      checkedClient = this;
+      if (pm === 'timeout') throw Error('Package Manager timed out');
+      return { stdout: pm };
+    }
+    if (cmd === 'emu avd name') return { stdout: 'apkstart\nOK' };
+    if (cmd === 'shell cat /proc/sys/kernel/random/boot_id') return { stdout: currentBoot };
+    assert.equal(cmd, 'emu avd snapshot save apkstart');
+    assert.equal(this, checkedClient);
+    writes++;
+    return { stdout: reply, stderr: '' };
+  });
+  const save = () => engine.saveSnapshotNow('adb');
+  for (pm of ['1', '1\ncommand timed out', 'timeout', '0\npackage:/system/framework/framework-res.apk']) {
+    assert.equal(await save(), false);
+  }
+  pm = '1\npackage:/system/framework/framework-res.apk';
+  state = 'unauthorized'; assert.equal(await save(), false); state = 'device';
+  currentBoot = randomUUID(); assert.equal(await save(), false); currentBoot = boot;
+  assert.equal(writes, 0);
+  reply = 'KO: snapshot refused'; assert.equal(await save(), false);
+  assert.equal(fs.readFileSync(marker, 'utf8'), 'keep');
+  reply = 'OK'; assert.equal(await save(), true);
+  assert.equal(writes, 2);
+  assert.equal(fs.existsSync(marker), false);
+});

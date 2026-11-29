@@ -95,7 +95,19 @@ class Updater {
    *        （用户主动点「检查更新」应该拿到最新结果；启动时的静默检查走缓存）
    */
   async check(opts = {}) {
-    const merged = await this.sources.latest({ force: !!opts.force });
+    let merged;
+    try {
+      merged = await this.sources.latest({ force: !!opts.force });
+    } catch (error) {
+      if (error.code !== 'ASI_NO_PUBLIC_RELEASE') throw error;
+      this.latest = {
+        noPublishedRelease: true, current: this.current, flavor: this.flavor,
+        hasUpdate: false, canAutoApply: false, asset: null, assets: [],
+        htmlUrl: Updater.repoUrl(), sources: [], unreachable: []
+      };
+      this._last = this.latest;
+      return this.latest;
+    }
     const pick = (re) => merged.assets.find((a) => re.test(String(a.name || '')));
     // 发行版里同时挂着「便携包」和「运行时整包」（ApkStart-runtime-*.zip）。
     // 兜底的 .zip 匹配必须把运行时整包排除掉：某次发布如果只有运行时整包、
@@ -137,7 +149,7 @@ class Updater {
       flavor: this.flavor,
       hasUpdate: cmpVer(merged.tag, this.current) > 0,
       current: this.current,
-      canAutoApply: !!asset && (!!asset.url || !!(asset.parts && asset.parts.length)),
+      canAutoApply: SELF_UPDATE_ENABLED && !!asset && (!!asset.url || !!(asset.parts && asset.parts.length)),
     };
     this._last = this.latest;
     return this.latest;

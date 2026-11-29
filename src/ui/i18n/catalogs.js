@@ -265,7 +265,8 @@ window.ASI_CATALOGS = {
     "原项目 · RoutineMiku/apkstart": "Original project · RoutineMiku/apkstart",
     "打开发行页": "Open releases",
     "请在项目发布页查看版本说明。": "Read the release notes on the project’s releases page.",
-    "请在 ApkStart International 的发布页手动下载更新。": "Download updates manually from the ApkStart International releases page."
+    "请在 ApkStart International 的发布页手动下载更新。": "Download updates manually from the ApkStart International releases page.",
+    "项目尚未发布公开版本。": "The project has not published a release yet."
   },
   "vi": {
     "设置": "Cài đặt",
@@ -533,7 +534,8 @@ window.ASI_CATALOGS = {
     "原项目 · RoutineMiku/apkstart": "Dự án gốc · RoutineMiku/apkstart",
     "打开发行页": "Mở trang phát hành",
     "请在项目发布页查看版本说明。": "Xem ghi chú phiên bản trên trang phát hành của dự án.",
-    "请在 ApkStart International 的发布页手动下载更新。": "Tải bản cập nhật thủ công từ trang phát hành của ApkStart International."
+    "请在 ApkStart International 的发布页手动下载更新。": "Tải bản cập nhật thủ công từ trang phát hành của ApkStart International.",
+    "项目尚未发布公开版本。": "Dự án chưa có bản phát hành công khai."
   },
   "zh-CN": {
     "设置": "设置",
@@ -801,6 +803,7 @@ window.ASI_CATALOGS = {
     "原项目 · RoutineMiku/apkstart": "原项目 · RoutineMiku/apkstart",
     "打开发行页": "打开发行页",
     "请在项目发布页查看版本说明。": "请在项目发布页查看版本说明。",
-    "请在 ApkStart International 的发布页手动下载更新。": "请在 ApkStart International 的发布页手动下载更新。"
+    "请在 ApkStart International 的发布页手动下载更新。": "请在 ApkStart International 的发布页手动下载更新。",
+    "项目尚未发布公开版本。": "项目尚未发布公开版本。"
   }
 };
