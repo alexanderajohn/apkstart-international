@@ -119,6 +119,10 @@ jobs:
               throw "Bundled file differs from the source: $file"
             }
           }
+          node scripts/asi/test-packaged-xz.cjs $app
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node scripts/asi/record-xz-sbom.cjs $app sbom.cdx.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ./scripts/asi/check-windows-icon.ps1 -Executable $exe
           Write-Host "Preview built at $exe"
       - name: Smoke-run SmartCheck with synthetic APK (no Android provisioning)

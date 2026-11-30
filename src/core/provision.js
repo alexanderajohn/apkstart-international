@@ -824,34 +824,18 @@ class Provisioner {
       // 先解到 .part，成功后再改名：解压中途被打断（关程序 / 断电 / 磁盘满）
       // 不会留下一个「看着像已完成」的半截 system.img，否则下次会跳过展开、
       // 开机时死在镜像损坏上，用户只能删数据重来。
-      const part = `${j.dest}.part`;
-      try { fs.rmSync(part, { force: true }); } catch (_) { /* ignore */ }
+      const part = `${j.dest}.${require('node:crypto').randomUUID()}.part`;
       fs.mkdirSync(path.dirname(j.dest), { recursive: true });
       onLog(`首次启动：正在展开系统镜像 ${path.basename(j.dest)}（约 1 分钟，只需一次）`);
       try {
         // eslint-disable-next-line no-await-in-loop
-        await new Promise((resolve, reject) => {
-          const { pipeline, Readable } = require('stream');
-          if (j.xz) {
-            // LZMA2 解压：必须直接引原生绑定 index.js。
-            // 包默认入口 main.js / xz.js 内部会 require('stream-polyfill.mjs')，
-            // Electron 的 Node 20 不支持 require(ESM) 会抛错；而 exports 又不允许
-            // 直接写 '@napi-rs/lzma/index.js'，所以用 require.resolve 定位目录后按文件路径引。
-            const path0 = require('path');
-            const lzmaDir = path0.dirname(require.resolve('@napi-rs/lzma'));
-            const { xz } = require(path0.join(lzmaDir, 'index.js'));
-            const webIn = Readable.toWeb(fs.createReadStream(j.src));
-            const webOut = xz.decompressStream(webIn);
-            pipeline(Readable.fromWeb(webOut), fs.createWriteStream(part), (err) => (err ? reject(err) : resolve()));
-          } else {
-            pipeline(
-              fs.createReadStream(j.src),
-              zlib.createGunzip(),
-              fs.createWriteStream(part),
-              (err) => (err ? reject(err) : resolve()),
-            );
-          }
-        });
+        if (j.xz) {
+          await require('./xz-image').expandXzImage(j.src, part);
+        } else {
+          await require('node:stream/promises').pipeline(
+            fs.createReadStream(j.src), zlib.createGunzip(), fs.createWriteStream(part, { flags: 'wx' })
+          );
+        }
         fs.renameSync(part, j.dest);
         done += 1;
       } catch (e) {

@@ -13,3 +13,6 @@
 *.iso   binary
 *.img   binary
 *.qcow2 binary
+
+# Keep the legacy optional IME binary out of tag/source downloads.
+assets/PinyinIME.apk export-ignore

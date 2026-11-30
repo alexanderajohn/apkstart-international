@@ -26,11 +26,10 @@ function validatePayload(files) {
   const names=new Set(files.filter(x=>x.size>0).map(x=>x.file));
   for(const required of ['ApkStart International.exe','resources/app/package.json','resources/app/src/main.js',
     'resources/app/src/ui/index.html','LICENSE','LICENSES.chromium.html','resources/app/LICENSE',
-    'resources/app/node_modules/@napi-rs/lzma-win32-x64-msvc/package.json','locales/vi.pak']){
+    ...require('../../build/xz-windows.cjs').members.map(p => 'resources/app/vendor/xz/' + path.posix.basename(p)),'locales/vi.pak']){
     if(!names.has(required))throw Error('Candidate file missing: '+required);
   }
-  if(![...names].some(x=>x.startsWith('resources/app/node_modules/@napi-rs/lzma-win32-x64-msvc/')&&x.endsWith('.node')))
-    throw Error('Missing native Windows LZMA module');
+  if(files.some(x => /(?:^|\/)@napi-rs\/lzma|\.node$/i.test(x.file))) throw Error('Unexpected native Node addon in Preview');
   if([...names].some(x=>x.startsWith('resources/runtime/')||/\.(apk|qcow2)$/i.test(x)))throw Error('Unexpected Android payload in Preview');
 }
 

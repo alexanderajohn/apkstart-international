@@ -88,13 +88,11 @@ for (const item of ['package.json', 'src', 'LICENSE', 'CREDITS.md']) {
   copy(path.join(ROOT, item), path.join(appDir, item));
 }
 
-// Portable runtime needs the native LZMA package for on-demand image expansion.
-for (const name of ['lzma', 'lzma-win32-x64-msvc']) {
-  const dep = path.join(ROOT, 'node_modules', '@napi-rs', name);
-  if (fs.existsSync(dep)) {
-    copy(dep, path.join(appDir, 'node_modules', '@napi-rs', name));
-  }
-}
+// Use the official Windows decoder and its exact redistribution notices.
+execFileSync(process.execPath, [path.join(__dirname, 'xz-windows.cjs'), path.join(appDir, 'vendor', 'xz')], {stdio:'inherit'});
+const packedManifest = {...PKG};
+delete packedManifest.dependencies;
+fs.writeFileSync(path.join(appDir, 'package.json'), JSON.stringify(packedManifest, null, 2) + '\n');
 
 // The source engine directory may also hold a developer's local Android runtime.
 fs.mkdirSync(path.join(appDir, 'engine'), { recursive: true });

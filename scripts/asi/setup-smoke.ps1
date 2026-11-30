@@ -48,6 +48,8 @@ foreach ($file in @('LICENSE', 'CREDITS.md', 'engine/README.md', 'src/ui/assets/
         throw "Installed package file differs from the checkout: $file"
     }
 }
+node scripts/asi/test-packaged-xz.cjs (Join-Path $target 'resources/app')
+if ($LASTEXITCODE -ne 0) { throw 'Installed decoder or bundled notices failed verification' }
 $uninstaller = @(Get-ChildItem -LiteralPath $target -Filter 'Uninstall*.exe')
 if ($uninstaller.Count -ne 1) {throw 'Expected one uninstaller'}
 & (Join-Path $PSScriptRoot 'check-windows-icon.ps1') -Executable $uninstaller[0].FullName
