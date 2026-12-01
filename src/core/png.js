@@ -54,79 +54,60 @@ function encodePng(width, height, rgba) {
   ]);
 }
 
-// ---------------- 极简绘制（4x 超采样抗锯齿） ----------------
+// The two diagonals and the crossbar form the International fork's own A mark.
+function iconPixels(width, height) {
+  const pixels = new Uint8Array(width * height * 4);
+  const backdrop = [27, 37, 73];
+  const left = [147, 176, 255];
+  const right = [244, 246, 255];
+  const crossbar = [255, 159, 118];
+  const wide = width !== height;
+  const side = Math.min(width, height) * (wide ? 0.78 : 1);
+  const scale = 64 / side;
+  const x0 = (width - side) / 2;
+  const y0 = (height - side) / 2;
 
-function roundRectAlpha(x, y, w, h, r, px, py) {
-  const cx = Math.min(Math.max(px, x + r), x + w - r);
-  const cy = Math.min(Math.max(py, y + r), y + h - r);
-  const dx = px - cx;
-  const dy = py - cy;
-  return dx * dx + dy * dy <= r * r ? 1 : 0;
-}
+  function color(x, y) {
+    const dx = Math.max(16 - x, x - 48, 0);
+    const dy = Math.max(16 - y, y - 48, 0);
+    if (dx * dx + dy * dy > 196) return wide ? backdrop : null;
+    if (y >= 17 && y < 48) {
+      const spread = (y - 17) * 0.51;
+      if (x >= 27 + spread && x < 36 + spread) return right;
+      if (x >= 27 - spread && x < 36 - spread) return left;
+      if (y >= 37 && y < 43 && x > 34 - spread && x < 28 + spread) return crossbar;
+    }
+    return backdrop;
+  }
 
-function pointInTriangle(px, py, ax, ay, bx, by, cx, cy) {
-  const d1 = (px - bx) * (ay - by) - (ax - bx) * (py - by);
-  const d2 = (px - cx) * (by - cy) - (bx - cx) * (py - cy);
-  const d3 = (px - ax) * (cy - ay) - (cx - ax) * (py - ay);
-  const neg = d1 < 0 || d2 < 0 || d3 < 0;
-  const pos = d1 > 0 || d2 > 0 || d3 > 0;
-  return !(neg && pos);
-}
-
-/**
- * 绘制 ApkStart 图标：深色圆角方块 + 安卓绿启动三角
- * @param {number} size 输出边长
- */
-function drawAppIcon(size = 256) {
-  const SS = 4;
-  const S = size * SS;
-  const acc = new Float32Array(size * size * 4); // 累积
-
-  const pad = S * 0.06;
-  const box = { x: pad, y: pad, w: S - pad * 2, h: S - pad * 2, r: S * 0.24 };
-
-  // 三角（播放键）
-  const tW = S * 0.30;
-  const tH = S * 0.34;
-  const tcx = S * 0.5 + S * 0.02;
-  const tcy = S * 0.5;
-  const ax = tcx - tW * 0.38, ay = tcy - tH / 2;
-  const bx = tcx - tW * 0.38, by = tcy + tH / 2;
-  const cx2 = tcx + tW * 0.62, cy2 = tcy;
-
-  for (let y = 0; y < S; y++) {
-    for (let x = 0; x < S; x++) {
-      const px = x + 0.5;
-      const py = y + 0.5;
-      const inBox = roundRectAlpha(box.x, box.y, box.w, box.h, box.r, px, py);
-      if (!inBox) continue;
-
-      // 背景渐变（对角）
-      const t = (x / S) * 0.6 + (y / S) * 0.4;
-      let r = Math.round(20 + t * 14);
-      let g = Math.round(26 + t * 18);
-      let b = Math.round(33 + t * 24);
-
-      if (pointInTriangle(px, py, ax, ay, bx, by, cx2, cy2)) {
-        r = 61; g = 220; b = 132; // #3ddc84
+  // Average only covered samples for straight-alpha PNGs at rounded corners.
+  const samples = 3;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      let red = 0, green = 0, blue = 0, covered = 0;
+      for (let sy = 0; sy < samples; sy++) {
+        for (let sx = 0; sx < samples; sx++) {
+          const rgb = color((x + (sx + 0.5) / samples - x0) * scale,
+                            (y + (sy + 0.5) / samples - y0) * scale);
+          if (rgb) {
+            red += rgb[0]; green += rgb[1]; blue += rgb[2]; covered++;
+          }
+        }
       }
-
-      const oy = Math.floor(y / SS);
-      const ox = Math.floor(x / SS);
-      const idx = (oy * size + ox) * 4;
-      acc[idx] += r; acc[idx + 1] += g; acc[idx + 2] += b; acc[idx + 3] += 255;
+      if (covered) {
+        const i = 4 * (y * width + x);
+        pixels[i] = Math.round(red / covered);
+        pixels[i + 1] = Math.round(green / covered);
+        pixels[i + 2] = Math.round(blue / covered);
+        pixels[i + 3] = Math.round(255 * covered / (samples * samples));
+      }
     }
   }
+  return pixels;
+}
 
-  const out = new Uint8Array(size * size * 4);
-  const n = SS * SS;
-  for (let i = 0; i < size * size; i++) {
-    out[i * 4] = Math.round(acc[i * 4] / n);
-    out[i * 4 + 1] = Math.round(acc[i * 4 + 1] / n);
-    out[i * 4 + 2] = Math.round(acc[i * 4 + 2] / n);
-    out[i * 4 + 3] = Math.round(acc[i * 4 + 3] / n);
-  }
-  return encodePng(size, size, out);
+function drawAppIcon(width = 256, height = width) {
+  return encodePng(width, height, iconPixels(width, height));
 }
 
 module.exports = { encodePng, drawAppIcon };

@@ -19,9 +19,9 @@ const http = require('http');
 const { URL } = require('url');
 const { cmpVer } = require('./version');
 
-const OWNER_GH = 'RoutineMiku';
+const OWNER_GH = 'alexanderajohn';
 const OWNER_GITEE = 'daily-miku';
-const REPO = 'apkstart';
+const REPO = 'apkstart-international';
 
 const SOURCES = {
   github: {
@@ -286,7 +286,8 @@ class Sources {
 
   async fetchReleases() {
     const prefs = String((this.settings().runtime || {}).sourcePreference || 'auto');
-    const ids = prefs === 'github' || prefs === 'gitee' ? [prefs] : ['github', 'gitee'];
+    // The international fork has no Gitee release mirror. Never fetch upstream Gitee assets.
+    const ids = ['github'];
     // 公开仓库的 releases 接口匿名就能读；仓库若是私有的，Gitee 会回 404
     // "Not Found Project"（而不是 401），那种情况才需要在这里填一个只读 token。
     // 另外匿名调用有频率限制，感兴趣的用户可以填 token 提高额度。
@@ -308,6 +309,9 @@ class Sources {
           const list = await getJson(withToken(id, `${s.api}/releases?per_page=10`), 9000);
           const first = (Array.isArray(list) ? list : []).find((r) => r && !r.draft);
           if (first) return { source: id, name: s.name, web: s.web, rel: first };
+          if (Array.isArray(list) && list.every(release => release?.draft === true)) {
+            return { source: id, name: s.name, web: s.web, empty: true };
+          }
         } catch (_) { /* 继续尝试不依赖 API 的兜底 */ }
         // API 被限流/被墙时的兜底：网页跳转拿 tag，资产名按约定拼
         try {
@@ -347,6 +351,12 @@ class Sources {
     }
     const ok = all.filter((x) => x && x.rel);
     if (!ok.length) {
+      if (all.length && all.every(source => source?.empty)) {
+        this._relCache = { at: 0, key: '', value: null };
+        const error = new Error('No public release has been published.');
+        error.code = 'ASI_NO_PUBLIC_RELEASE';
+        throw error;
+      }
       const why = all.map((x) => `${x.name || x.source}: ${x.error || '无数据'}`).join('；');
       // 全挂了但手里有上一次的结果：宁可给一份「可能是旧的」版本信息，
       // 也不要让界面直接报错 —— 用户至少还能看到当前版本和发布页入口。
