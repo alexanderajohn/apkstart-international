@@ -1,5 +1,6 @@
 ## 1.0.0-rc.1 · Unreleased
 
+- Package the official XZ Utils Windows decoder with its original notices, record its file hash in the distribution inventory and exercise image decompression in the installed and Portable applications.
 - Verify approved APK and split payloads in private staging and stream verified bytes into an Android package-manager session.
 - Bind desktop launches, ADB connections and emulator reuse to the selected Profile. Preserve previous installations, userdata and snapshots during recovery and runtime cleanup.
 - Add hosted Android 14 tests on Windows Server/WHPX and Linux/KVM for signed APKs, split packages, app-private persistence, encrypted restore and Quick Boot. Physical Windows 10/11 validation is pending.
