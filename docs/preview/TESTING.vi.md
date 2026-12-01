@@ -2,11 +2,11 @@
 
 **Developer Preview 1.0.0-rc.1 · Windows x64 · chưa ký**
 
-Gói này dành cho người thử chức năng mở ứng dụng Android từ Windows. Hai tệp ZIP bên trong là bản Portable và Setup của commit `67e4de7d9f9e5a2b5f7baf9e0ed53eea2a660cc8`. Mỗi lần đóng gói cho người thử, CI tải lại cả hai tệp, đối chiếu SHA-256, kiểm tra danh sách tệp Portable và chạy thử cả hai bản trên Windows Server 2025.
+Gói này dành cho người thử chức năng mở ứng dụng Android từ Windows. Hai tệp ZIP bên trong là bản Portable và Setup của commit `03c81415a48afe9019f0b6565c622c0bc4a0a11d`. Mỗi lần đóng gói cho người thử, CI tải lại cả hai tệp, đối chiếu SHA-256, kiểm tra danh sách tệp Portable và chạy thử cả hai bản trên Windows Server 2025.
 
 ## Bắt đầu
 
-1. Đăng nhập GitHub để tải artifact **ApkStart-International-Windows-Tester-Preview** rồi giải nén vào một thư mục mới. Có thể dùng PowerShell trong thư mục đó để đối chiếu kết quả với `SHA256SUMS.txt`.
+1. Tải gói ZIP Windows x64 và giải nén vào một thư mục mới. Nếu tải qua mục Actions, anh/chị cần đăng nhập GitHub. Có thể dùng PowerShell trong thư mục đó để đối chiếu kết quả với `SHA256SUMS.txt`.
 
    ```powershell
    Get-FileHash .\portable.zip, .\setup.zip -Algorithm SHA256
@@ -20,6 +20,6 @@ Gói này dành cho người thử chức năng mở ứng dụng Android từ W
 
 Trên Windows Server 2025, API Demos và Fossify Calculator đều cài được qua Explorer và mở từ shortcut của đúng Profile. Cả hai ứng dụng đều hiện ở tiền cảnh trên Android và các nút thu nhỏ, phóng to, khôi phục cửa sổ Windows đều hoạt động. Thử nghiệm chuyển dữ liệu mã hóa giữa hai Profile trên cùng máy cũng giữ được dữ liệu riêng của ứng dụng. Windows 10/11 trên máy thật và chuyển Profile giữa hai máy vẫn cần kiểm thử.
 
-Android báo hệ thống không phản hồi khi thử App Manager cả với APK nguyên gói lẫn gói chia nhỏ. Ở cấu hình 720p, Quick Boot khôi phục được phiên Android nhưng công cụ kiểm tra giao diện gặp lỗi trong bước mở lại XAPK. Ở cấu hình Windows mặc định, phép thử Quick Boot chưa xác nhận được quyền ADB sau khi khôi phục. Khi báo lỗi, hãy ghi ứng dụng, phiên bản, dạng gói, phiên bản Windows, CPU/GPU, chế độ khởi động và bước cuối cùng thành công.
+Android 14 trên Windows đạt 21/26 bước ở độ phân giải mặc định và 25/26 ở 720p. Cả hai khôi phục được phiên Quick Boot. Khi kiểm tra ứng dụng ở tiền cảnh, đôi lúc Android, giao diện hệ thống hoặc Gboard báo không phản hồi, kể cả khi mở lại XAPK. Ở lượt kiểm tra riêng, App Manager đạt 6/6 bước với APK nguyên gói và gói chia nhỏ. Khi báo lỗi, hãy ghi tên và phiên bản ứng dụng, dạng gói, phiên bản Windows, CPU/GPU, chế độ khởi động và bước cuối thành công.
 
-[Kết quả Android theo từng máy](https://github.com/alexanderajohn/apkstart-international/actions/runs/46216351000) · [Windows CI của hai gói](https://github.com/alexanderajohn/apkstart-international/actions/runs/46216355583)
+[Kết quả Android theo từng máy](https://github.com/alexanderajohn/apkstart-international/actions/runs/46473490234) · [Windows CI của hai gói](https://github.com/alexanderajohn/apkstart-international/actions/runs/46473507657)

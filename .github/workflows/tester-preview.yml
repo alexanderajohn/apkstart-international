@@ -4,6 +4,8 @@ on:
     branches: [feature/international-foundation]
     paths:
       - 'docs/preview/windows-rc.json'
+      - 'docs/preview/INSTALLER-NOTICES.txt'
+      - 'docs/preview/TESTING.*.md'
       - 'scripts/asi/fetch-preview.ps1'
       - '.github/workflows/tester-preview.yml'
   workflow_dispatch:

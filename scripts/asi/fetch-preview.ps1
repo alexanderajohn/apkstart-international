@@ -38,5 +38,5 @@ $sums = foreach ($kind in @('portable','setup')) {
     "$($entry.sha256)  $name"
 }
 $sums | Set-Content -Encoding ascii "$kit/SHA256SUMS.txt"
-Copy-Item docs/preview/TESTING.vi.md,docs/preview/TESTING.en.md,docs/preview/windows-rc.json -Destination $kit.FullName
+Copy-Item docs/preview/TESTING.vi.md,docs/preview/TESTING.en.md,docs/preview/INSTALLER-NOTICES.txt,docs/preview/windows-rc.json -Destination $kit.FullName
 "revision=$($pin.revision)" >> $env:GITHUB_OUTPUT
